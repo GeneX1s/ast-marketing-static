@@ -1,1 +1,7 @@
-node_modules
+# Dependency directories
+node_modules/
+vendor/
+venv/
+venv/
+cache/
+.env
