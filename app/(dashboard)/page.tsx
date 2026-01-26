@@ -55,21 +55,25 @@ export default function Home() {
                         label="Tambah Kampanye"
                         icon={Plus}
                         colorClass="text-blue-600 border-blue-200 hover:bg-blue-50"
+                        href="/kampanye"
                     />
                     <QuickAction
                         label="Tambah Prospek"
                         icon={Plus}
                         colorClass="text-green-600 border-green-200 hover:bg-green-50"
+                        href="/laporan-sales"
                     />
                     <QuickAction
                         label="Buat Kode Referral"
                         icon={Plus}
                         colorClass="text-purple-600 border-purple-200 hover:bg-purple-50"
+                        href="/referral"
                     />
                     <QuickAction
                         label="Buat Pengajuan"
                         icon={Plus}
                         colorClass="text-orange-600 border-orange-200 hover:bg-orange-50"
+                        href="/form-pengajuan"
                     />
                 </div>
             </div>

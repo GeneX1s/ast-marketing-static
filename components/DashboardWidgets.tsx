@@ -25,17 +25,20 @@ export function StatCard({ title, value, subtext, icon: Icon, iconClassName }: S
     );
 }
 
+import Link from "next/link";
+
 interface QuickActionProps {
     label: string;
     icon: LucideIcon;
     colorClass: string; // e.g., "text-blue-600 border-blue-200 hover:bg-blue-50"
+    href: string;
 }
 
-export function QuickAction({ label, icon: Icon, colorClass }: QuickActionProps) {
+export function QuickAction({ label, icon: Icon, colorClass, href }: QuickActionProps) {
     return (
-        <button className={`w-full p-4 rounded-xl border-2 flex items-center justify-center gap-3 transition-colors ${colorClass} bg-white`}>
+        <Link href={href} className={`w-full p-4 rounded-xl border-2 flex items-center justify-center gap-3 transition-colors ${colorClass} bg-white`}>
             <Icon size={20} />
             <span className="font-medium">{label}</span>
-        </button>
+        </Link>
     );
 }
