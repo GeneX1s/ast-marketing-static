@@ -1,8 +1,0 @@
-{
-  "/page": "app/page.js",
-  "/(dashboard)/form-pengajuan/page": "app/(dashboard)/form-pengajuan/page.js",
-  "/(dashboard)/pengaturan-sistem/page": "app/(dashboard)/pengaturan-sistem/page.js",
-  "/(dashboard)/kampanye/page": "app/(dashboard)/kampanye/page.js",
-  "/(dashboard)/pengaturan/page": "app/(dashboard)/pengaturan/page.js",
-  "/(dashboard)/laporan-sales/page": "app/(dashboard)/laporan-sales/page.js"
-}
