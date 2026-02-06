@@ -47,3 +47,9 @@ npx prisma migrate dev
 This will apply the schema to match your updated model.
 
 ✅ Tip: Always version control your migrations/ folder, so you can roll back changes easily.
+
+
+<!-- untuk generate model -->
+npx prisma generate
+<!-- untuk reset -->
+npx prisma migrate reset

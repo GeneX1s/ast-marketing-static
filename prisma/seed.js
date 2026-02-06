@@ -1,16 +1,20 @@
-import { PrismaClient } from "@prisma/client";
+const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
 
 async function main() {
-  await prisma.user.create({
-    data: { email: "test@example.com", name: "Alice" },
+  await prisma.user.createMany({
+    data: [
+      { email: "admin@asitatech.com", name: "Admin" },
+      { email: "user@asitatech.com", name: "User" },
+    ],
   });
+
+  console.log("🌱 Prisma seed completed");
 }
 
 main()
-  .catch(e => console.error(e))
-  .finally(async () => await prisma.$disconnect());
-
-//   run with
-//   node prisma/seed.js
+  .catch(console.error)
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
