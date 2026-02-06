@@ -9,7 +9,118 @@ datasource db {
 
 model User {
   id        Int      @id @default(autoincrement())
-  email     String   @unique
   name      String?
+  email     String   @unique
+  password  String
+  has2FA    Boolean @default(false)
+  status    Boolean @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Role {
+  id        Int      @id @default(autoincrement())
+  name      String? @unique
+  level     Int
+  permission_group_id Int?
+  createdAt DateTime @default(now())
+}
+
+model PermissionGroup {
+  id        Int      @id @default(autoincrement())
+  name      String? @unique
+  permissions Permission[]
+  createdAt DateTime @default(now())
+}
+
+model Permission {
+  id        Int      @id @default(autoincrement())
+  name      String? @unique
+  page      String?
+  action    String?
+  createdAt DateTime @default(now())
+}
+
+model Activity {
+  id        Int      @id @default(autoincrement())
+  user      String?
+  module    String?
+  action    String?
+  description String?
+  ip_address String?
+  result    String?
+  createdAt DateTime @default(now())
+}
+
+model Kampanye {
+  id        Int      @id @default(autoincrement())
+  pic_id      Int?
+  name      String?
+  channel      String?
+  type    String?
+  schedule    DateTime
+  status    String?
+  content_url String?
+  notes String?
+  createdAt DateTime @default(now())
+}
+
+model Prospek {
+  id        Int      @id @default(autoincrement())
+  pic_id      Int?
+  timeline_id Int?
+  business_id Int?
+  name      String?
+  phone_number      String?
+  business_name String?
+  address    String?
+  status    String?
+  schedule    DateTime
+  notes String?
+  createdAt DateTime @default(now())
+}
+
+model ProspekTimeline{
+  id        Int      @id @default(autoincrement())
+  prospek_id Int?
+  pic_id Int?
+  message String?
+  schedule DateTime
+  createdAt DateTime @default(now())
+}
+
+model Referral{
+  id        Int      @id @default(autoincrement())
+  recruiter_name String?
+  referral_code String?
+  commission_value String?
+  commission_type String?
+  participant Int?
+  active_participant Int?
+  total_commission String?
+  status String?
+  createdAt DateTime @default(now())
+}
+
+
+model Business{
+  id        Int      @id @default(autoincrement())
+  name      String?
+  pic_id Int?
+  address String?
+  phone_number String?
+  email String?
+  status String?
+  createdAt DateTime @default(now())
+}
+
+model Pengajuan{
+  id        Int      @id @default(autoincrement())
+  pic_id Int?
+  business_id Int?
+  name String?
+  phone_number String?
+  email String?
+  address String?
+  status String?
   createdAt DateTime @default(now())
 }

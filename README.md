@@ -53,3 +53,5 @@ This will apply the schema to match your updated model.
 npx prisma generate
 <!-- untuk reset -->
 npx prisma migrate reset
+<!-- di setiap project baru install ini untuk model user, field password -->
+npm install bcrypt
