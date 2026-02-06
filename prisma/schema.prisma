@@ -26,19 +26,22 @@ model Role {
 }
 
 model PermissionGroup {
-  id        Int      @id @default(autoincrement())
-  name      String? @unique
-  permissions Permission[]
-  createdAt DateTime @default(now())
+  id           Int           @id @default(autoincrement())
+  name         String?       @unique
+  permissions  Permission[] @relation("GroupPermissions")
+  createdAt    DateTime      @default(now())
 }
 
 model Permission {
-  id        Int      @id @default(autoincrement())
-  name      String? @unique
-  page      String?
-  action    String?
-  createdAt DateTime @default(now())
+  id           Int                @id @default(autoincrement())
+  name         String?            @unique
+  page         String?
+  action       String?
+  groups       PermissionGroup[]  @relation("GroupPermissions")
+  createdAt    DateTime           @default(now())
 }
+
+
 
 model Activity {
   id        Int      @id @default(autoincrement())
@@ -117,6 +120,7 @@ model Pengajuan{
   id        Int      @id @default(autoincrement())
   pic_id Int?
   business_id Int?
+  nik String?
   name String?
   phone_number String?
   email String?
