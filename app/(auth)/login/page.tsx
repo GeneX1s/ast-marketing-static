@@ -1,30 +1,19 @@
 'use client';
 
-import { Eye, EyeOff, Search } from "lucide-react";
-import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useFormState, useFormStatus } from "react-dom";
+import { authenticate } from "@/lib/actions";
 
 export default function LoginPage() {
     const router = useRouter();
     const [showPassword, setShowPassword] = useState(false);
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
-
-    const handleLogin = (e: React.FormEvent) => {
-        e.preventDefault();
-        setIsLoading(true);
-        // Simulate login delay
-        setTimeout(() => {
-            setIsLoading(false);
-            router.push("/");
-        }, 1000);
-    };
+    const [errorMessage, dispatch] = useFormState(authenticate, undefined);
 
     const handleGoogleLogin = () => {
-        // Simulate Google Login -> Redirect to OTP
-        router.push("/verify"); // Changed to /verify based on plan
+        // Not implemented yet
+        router.push("/verify");
     };
 
     return (
@@ -40,14 +29,13 @@ export default function LoginPage() {
 
             {/* Login Card */}
             <div className="bg-white w-full max-w-[400px] rounded-2xl shadow-sm border border-gray-100 p-8">
-                <form onSubmit={handleLogin} className="space-y-4">
+                <form action={dispatch} className="space-y-4">
                     <div>
                         <label className="block text-xs text-gray-500 mb-1.5 ml-1">Email / Username</label>
                         <input
                             type="email"
+                            name="email"
                             placeholder="nama@astpay.com"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
                             className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-gray-300"
                             required
                         />
@@ -58,9 +46,8 @@ export default function LoginPage() {
                         <div className="relative">
                             <input
                                 type={showPassword ? "text" : "password"}
+                                name="password"
                                 placeholder="Masukkan kata sandi"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
                                 className="w-full pl-4 pr-10 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-gray-300"
                                 required
                             />
@@ -82,13 +69,15 @@ export default function LoginPage() {
                         <a href="#" className="text-xs text-blue-600 hover:underline">Lupa kata sandi?</a>
                     </div>
 
-                    <button
-                        type="submit"
-                        disabled={isLoading}
-                        className="w-full py-2.5 bg-gradient-to-r from-blue-500 to-violet-500 text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-70 mt-2"
-                    >
-                        {isLoading ? "Memuat..." : "Masuk"}
-                    </button>
+                    <div className="flex h-8 items-end space-x-1" aria-live="polite" aria-atomic="true">
+                        {errorMessage && (
+                            <>
+                                <p className="text-sm text-red-500">{errorMessage}</p>
+                            </>
+                        )}
+                    </div>
+
+                    <LoginButton />
                 </form>
 
                 <div className="relative my-8">
@@ -109,10 +98,24 @@ export default function LoginPage() {
                     Masuk dengan Google
                 </button>
 
-                {/* Demo buttons section - per user request to ignore, but leaving clean layout space if needed */}
             </div>
 
             <p className="mt-8 text-[10px] text-gray-400">AST PAY Panel Marketing Internal v2.0.0</p>
         </div>
+    );
+}
+
+function LoginButton() {
+    const { pending } = useFormStatus();
+
+    return (
+        <button
+            type="submit"
+            aria-disabled={pending}
+            disabled={pending}
+            className="w-full py-2.5 bg-gradient-to-r from-blue-500 to-violet-500 text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-70 mt-2"
+        >
+            {pending ? "Memuat..." : "Masuk"}
+        </button>
     );
 }

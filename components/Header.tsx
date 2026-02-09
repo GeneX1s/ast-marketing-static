@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Search, User, Settings, LogOut } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { logout } from "@/lib/actions";
 
 // Mock Data - structured for easy API replacement
 // In the future, replace this with a fetch call
@@ -58,9 +59,10 @@ export function Header() {
         setIsDropdownOpen(!isDropdownOpen);
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         setIsLogoutModalOpen(false);
-        router.push("/login"); // Redirect to login page
+        await logout();
+        router.refresh(); // Added this line to refresh the page after logout
     };
 
     return (
