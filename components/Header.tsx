@@ -42,7 +42,17 @@ const INITIAL_NOTIFICATIONS = [
     }
 ];
 
-export function Header() {
+interface HeaderProps {
+    user: {
+        name: string | null;
+        email: string | null;
+        role?: {
+            name: string | null;
+        } | null;
+    } | undefined;
+}
+
+export function Header({ user }: HeaderProps) {
     const router = useRouter();
     const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -64,6 +74,12 @@ export function Header() {
         await logout();
         router.refresh(); // Added this line to refresh the page after logout
     };
+
+    // Derived User State
+    const userName = user?.name || "Pengguna";
+    const userEmail = user?.email || "";
+    const userRole = user?.role?.name || "Staff";
+    const userInitials = userName.split(" ").map((n) => n[0]).join("").toUpperCase().substring(0, 2);
 
     return (
         <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 fixed top-0 left-64 right-0 z-50">
@@ -160,11 +176,11 @@ export function Header() {
                         className="flex items-center gap-3 hover:bg-gray-50 p-2 rounded-lg transition-colors text-left"
                     >
                         <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-medium">
-                            BS
+                            {userInitials}
                         </div>
                         <div className="text-sm">
-                            <p className="font-medium text-gray-900 leading-none">Budi Santoso</p>
-                            <p className="text-xs text-gray-500 mt-1">Supervisor</p>
+                            <p className="font-medium text-gray-900 leading-none">{userName}</p>
+                            <p className="text-xs text-gray-500 mt-1">{userRole}</p>
                         </div>
                     </button>
 
@@ -176,9 +192,9 @@ export function Header() {
                             />
                             <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-lg border border-gray-100 z-50 overflow-hidden py-1">
                                 <div className="px-4 py-3 border-b border-gray-100">
-                                    <p className="font-medium text-gray-900">Budi Santoso</p>
-                                    <p className="text-xs text-gray-500">budi.santoso@astpay.com</p>
-                                    <p className="text-xs text-blue-600 mt-1 font-medium">Supervisor</p>
+                                    <p className="font-medium text-gray-900">{userName}</p>
+                                    <p className="text-xs text-gray-500">{userEmail}</p>
+                                    <p className="text-xs text-blue-600 mt-1 font-medium">{userRole}</p>
                                 </div>
 
                                 <Link href="/profil" className="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 bg-white w-full">

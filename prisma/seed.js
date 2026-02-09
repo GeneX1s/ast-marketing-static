@@ -91,25 +91,37 @@ async function main() {
   const adminPassword = await bcrypt.hash("admin123", 10);
   const staffPassword = await bcrypt.hash("staff123", 10);
 
+  const adminRole = await prisma.role.findFirst({ where: { name: 'Admin' } });
+  const staffRole = await prisma.role.findFirst({ where: { name: 'Staff Sales' } });
+
   await prisma.user.upsert({
     where: { email: "admin@asitatech.com" },
-    update: {},
+    update: {
+      role_id: adminRole?.id,
+    },
     create: {
-      name: "System Admin",
+      name: "Budi Santoso",
       email: "admin@asitatech.com",
       password: adminPassword,
+      phone_number: "081234567890",
+      address: "Jakarta Pusat",
+      role_id: adminRole?.id,
       status: true,
       has2FA: false,
+      createdAt: new Date("2023-01-15"), // Match user request "Bergabung Sejak 15 Jan 2023"
     },
   });
 
   await prisma.user.upsert({
     where: { email: "staff@asitatech.com" },
-    update: {},
+    update: {
+      role_id: staffRole?.id,
+    },
     create: {
       name: "Staff Sales",
       email: "staff@asitatech.com",
       password: staffPassword,
+      role_id: staffRole?.id,
       status: true,
       has2FA: false,
     },
@@ -225,7 +237,7 @@ async function main() {
     },
   });
 
-    // await prisma.user.createMany({
+  // await prisma.user.createMany({
   //   data: [
   //     { email: "admin@asitatech.com", name: "Admin" },
   //     { email: "user@asitatech.com", name: "User" },

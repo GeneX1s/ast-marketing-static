@@ -8,21 +8,26 @@ datasource db {
 }
 
 model User {
-  id        Int      @id @default(autoincrement())
-  name      String?
-  email     String   @unique
-  password  String
-  has2FA    Boolean @default(false)
-  status    Boolean @default(false)
-  createdAt DateTime @default(now())
+  id           Int      @id @default(autoincrement())
+  name         String?
+  email        String   @unique
+  password     String
+  phone_number String?
+  address      String?
+  role_id      Int?
+  role         Role?    @relation(fields: [role_id], references: [id])
+  has2FA       Boolean  @default(false)
+  status       Boolean  @default(false)
+  createdAt    DateTime @default(now())
 }
 
 model Role {
-  id        Int      @id @default(autoincrement())
-  name      String? @unique
-  level     Int
+  id                  Int      @id @default(autoincrement())
+  name                String?  @unique
+  level               Int
   permission_group_id Int?
-  createdAt DateTime @default(now())
+  users               User[]
+  createdAt           DateTime @default(now())
 }
 
 model PermissionGroup {

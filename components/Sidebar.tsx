@@ -4,8 +4,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Megaphone, FileText, Gift, ClipboardCheck, Settings } from "lucide-react";
 
-export function Sidebar() {
+interface SidebarProps {
+    user: {
+        role?: {
+            name: string | null;
+        } | null;
+    } | undefined;
+}
+
+export function Sidebar({ user }: SidebarProps) {
     const pathname = usePathname();
+    const userRole = user?.role?.name || "Staff";
 
     const menuItems = [
         { name: "Dashboard", icon: LayoutDashboard, href: "/" },
@@ -50,7 +59,7 @@ export function Sidebar() {
             <div className="p-4 m-4 bg-blue-50 rounded-lg">
                 <div className="flex items-center gap-2 mb-1">
                     <div className="w-2 h-2 rounded-full bg-blue-600"></div>
-                    <p className="text-xs font-semibold text-blue-800">Role: Supervisor</p>
+                    <p className="text-xs font-semibold text-blue-800">Role: {userRole}</p>
                 </div>
                 <p className="text-xs text-blue-600">Akses penuh sistem</p>
             </div>
