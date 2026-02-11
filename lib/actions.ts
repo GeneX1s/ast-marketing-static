@@ -109,3 +109,81 @@ export async function deleteUser(id: number) {
         return { success: false, error: "Failed to delete user" };
     }
 }
+
+export async function createKampanye(data: {
+    name: string;
+    channel: string;
+    type: string;
+    pic_id: number;
+    schedule: Date;
+    content_url: string;
+    notes?: string;
+}) {
+    try {
+        await prisma.kampanye.create({
+            data: {
+                ...data,
+                status: "Terjadwal"
+            }
+        });
+        revalidatePath('/kampanye');
+        return { success: true };
+    } catch (error) {
+        console.error("Create kampanye error:", error);
+        return { success: false, error: "Failed to create kampanye" };
+    }
+}
+
+export async function updateKampanye(id: number, data: {
+    name: string;
+    channel: string;
+    type: string;
+    pic_id: number;
+    schedule: Date;
+    content_url: string;
+    notes?: string;
+    status?: string;
+}) {
+    try {
+        await prisma.kampanye.update({
+            where: { id },
+            data
+        });
+        revalidatePath('/kampanye');
+        return { success: true };
+    } catch (error) {
+        console.error("Update kampanye error:", error);
+        return { success: false, error: "Failed to update kampanye" };
+    }
+}
+
+export async function deleteKampanye(id: number) {
+    try {
+        await prisma.kampanye.delete({
+            where: { id }
+        });
+        revalidatePath('/kampanye');
+        return { success: true };
+    } catch (error) {
+        console.error("Delete kampanye error:", error);
+        return { success: false, error: "Failed to delete kampanye" };
+    }
+}
+
+export async function updatePermissionGroup(groupId: number, permissionIds: number[]) {
+    try {
+        await prisma.permissionGroup.update({
+            where: { id: groupId },
+            data: {
+                permissions: {
+                    set: permissionIds.map(id => ({ id }))
+                }
+            }
+        });
+        revalidatePath('/pengaturan-sistem');
+        return { success: true };
+    } catch (error) {
+        console.error("Update permission group error:", error);
+        return { success: false, error: "Failed to update permissions" };
+    }
+}

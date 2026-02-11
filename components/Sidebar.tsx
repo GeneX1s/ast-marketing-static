@@ -22,7 +22,7 @@ export function Sidebar({ user }: SidebarProps) {
         { name: "Laporan Sales", icon: FileText, href: "/laporan-sales" },
         { name: "Referral", icon: Gift, href: "/referral" },
         { name: "Form Pengajuan", icon: ClipboardCheck, href: "/form-pengajuan" },
-        { name: "Pengaturan", icon: Settings, href: "/pengaturan-sistem" },
+        ...(userRole === "Admin" ? [{ name: "Pengaturan", icon: Settings, href: "/pengaturan-sistem" }] : []),
     ];
 
     return (

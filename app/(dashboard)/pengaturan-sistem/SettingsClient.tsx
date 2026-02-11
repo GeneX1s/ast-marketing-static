@@ -5,79 +5,73 @@ import {
     Plus, Edit2, X, AlertTriangle, RotateCcw, Save, Trash2,
     ChevronLeft, ChevronRight, Download, Search
 } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Toast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
-import { createUser, updateUser, deleteUser, toggleUserStatus } from "@/lib/actions";
+import { createUser, updateUser, deleteUser, toggleUserStatus, updatePermissionGroup } from "@/lib/actions";
 
 // --- Types ---
 interface User {
     id: number;
     name: string | null;
     email: string;
-    role: { name: string | null } | null;
+    role: { name: string | null; level: number | null } | null;
     status: boolean;
 }
 
 interface Role {
     id: number;
     name: string | null;
+    level: number;
+    permission_group_id: number | null;
+    permissionGroup: {
+        id: number;
+        name: string | null;
+        permissions: Permission[];
+    } | null;
+}
+
+interface Permission {
+    id: number;
+    name: string | null;
+    page: string | null;
+    action: string | null;
 }
 
 interface RolePermission {
-    role: string;
-    modules: { name: string; checked: boolean }[];
+    roleId: number;
+    roleName: string;
+    groupId: number;
+    permissionIds: number[];
 }
 
 interface LogEntry {
     id: number;
-    timestamp: string;
-    user: string;
-    role: string;
-    module: string;
-    action: string;
-    object: string;
-    ip: string;
-    result: "Sukses" | "Gagal";
+    createdAt: Date;
+    user: string | null;
+    module: string | null;
+    action: string | null;
+    description: string | null;
+    ip_address: string | null;
+    result: string | null;
 }
-
-const MODULE_LIST = [
-    "Dashboard", "Kampanye", "Laporan Sales", "Referral",
-    "Form Pengajuan", "Pengaturan", "Manajemen User", "Activity Log"
-];
-
-const LOG_MODULE_OPTIONS = [
-    "Semua Modul", "auth", "kampanye", "laporan sales", "referral", "form pengajuan", "pengaturan"
-];
-
-const DEFAULT_PERMISSIONS: RolePermission[] = [
-    {
-        role: "Supervisor",
-        modules: MODULE_LIST.map(m => ({ name: m, checked: true }))
-    },
-    {
-        role: "Staff Sales",
-        modules: [
-            { name: "Dashboard", checked: true },
-            { name: "Kampanye", checked: false },
-            { name: "Laporan Sales", checked: true },
-            { name: "Form Pengajuan", checked: true },
-            { name: "Referral", checked: false },
-            { name: "Pengaturan", checked: false },
-            { name: "Manajemen User", checked: false },
-            { name: "Activity Log", checked: false },
-        ]
-    }
-];
 
 interface SettingsClientProps {
     initialUsers: User[];
     roles: Role[];
-    initialLogs: any[]; // For now
+    allPermissions: Permission[];
+    initialLogs: LogEntry[];
+    currentUser: {
+        id: number;
+        name: string | null;
+        email: string;
+        role: string | null | undefined;
+        level: number;
+    };
 }
 
-export default function SettingsClient({ initialUsers, roles, initialLogs }: SettingsClientProps) {
+export default function SettingsClient({ initialUsers, roles, allPermissions, initialLogs, currentUser }: SettingsClientProps) {
     const [activeTab, setActiveTab] = useState<"user" | "perizinan" | "keamanan" | "log">("user");
     const [toast, setToast] = useState({ isVisible: false, message: "" });
     const [isPending, setIsPending] = useState(false);
@@ -104,12 +98,22 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
     const [itemsPerPage, setItemsPerPage] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
 
+    const LOG_MODULE_OPTIONS = useMemo(() => [
+        "Semua Modul",
+        ...Array.from(new Set((allPermissions || []).map(p => p.page || "General").filter(Boolean)))
+    ], [allPermissions]);
+
     // Initialize permissions on mount
     useEffect(() => {
-        const copy = JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS));
-        setPermissions(copy);
-        setInitialPermissions(JSON.parse(JSON.stringify(copy)));
-    }, []);
+        const mapped: RolePermission[] = (roles || []).map(role => ({
+            roleId: role.id,
+            roleName: role.name || "Unknown",
+            groupId: role.permissionGroup?.id || 0,
+            permissionIds: role.permissionGroup?.permissions.map(p => p.id) || []
+        }));
+        setPermissions(mapped);
+        setInitialPermissions(JSON.parse(JSON.stringify(mapped)));
+    }, [roles]);
 
     // --- User Actions ---
     const handleToggleStatus = async (user: User) => {
@@ -167,13 +171,19 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
     };
 
     // --- Perizinan Actions ---
-    const handleTogglePermission = (roleIdx: number, moduleName: string) => {
-        setPermissions(prev => {
-            const newPerms = JSON.parse(JSON.stringify(prev));
-            const module = newPerms[roleIdx].modules.find((m: any) => m.name === moduleName);
-            if (module) module.checked = !module.checked;
-            return newPerms;
-        });
+    const handleTogglePermission = (roleIdx: number, permissionId: number) => {
+        setPermissions(prev => prev.map((rolePerm, idx) => {
+            if (idx === roleIdx) {
+                const hasPermission = rolePerm.permissionIds.includes(permissionId);
+                return {
+                    ...rolePerm,
+                    permissionIds: hasPermission
+                        ? rolePerm.permissionIds.filter(id => id !== permissionId)
+                        : [...rolePerm.permissionIds, permissionId]
+                };
+            }
+            return rolePerm;
+        }));
     };
 
     const handleResetPermissions = () => {
@@ -181,10 +191,27 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
         setToast({ isVisible: true, message: "Perizinan direset ke pengaturan terakhir" });
     };
 
-    const handleSavePermissions = () => {
-        setInitialPermissions(JSON.parse(JSON.stringify(permissions)));
-        setIsSavePerizinanModalOpen(false);
-        setToast({ isVisible: true, message: "Perizinan berhasil disimpan" });
+    const handleSavePerizinan = async () => {
+        setIsPending(true);
+        try {
+            // Save only Admin changes if needed? No, user wants to integrate all.
+            // We need to update each modified permission group.
+            for (const rolePerm of permissions) {
+                const initial = initialPermissions.find(p => p.roleId === rolePerm.roleId);
+                const hasChanged = JSON.stringify(initial?.permissionIds) !== JSON.stringify(rolePerm.permissionIds);
+
+                if (hasChanged && rolePerm.groupId) {
+                    await updatePermissionGroup(rolePerm.groupId, rolePerm.permissionIds);
+                }
+            }
+            setToast({ isVisible: true, message: "Perizinan berhasil diperbarui" });
+            setIsSavePerizinanModalOpen(false);
+            setInitialPermissions(JSON.parse(JSON.stringify(permissions)));
+        } catch (error) {
+            setToast({ isVisible: true, message: "Gagal memperbarui perizinan" });
+        } finally {
+            setIsPending(false);
+        }
     };
 
     // --- Keamanan Actions ---
@@ -205,10 +232,10 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
 
     // --- Log Actions ---
     const filteredLogs = logs.filter(log => {
-        const matchesSearch = log.user.toLowerCase().includes(logSearch.toLowerCase()) ||
-            log.module.toLowerCase().includes(logSearch.toLowerCase()) ||
-            log.object.toLowerCase().includes(logSearch.toLowerCase());
-        const matchesModule = logModuleFilter === "Semua Modul" || log.module.toLowerCase() === logModuleFilter.toLowerCase();
+        const matchesSearch = (log.user?.toLowerCase() || "").includes(logSearch.toLowerCase()) ||
+            (log.module?.toLowerCase() || "").includes(logSearch.toLowerCase()) ||
+            (log.description?.toLowerCase() || "").includes(logSearch.toLowerCase());
+        const matchesModule = logModuleFilter === "Semua Modul" || (log.module?.toLowerCase() || "") === logModuleFilter.toLowerCase();
         return matchesSearch && matchesModule;
     });
 
@@ -302,13 +329,14 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
                                                 <div className="flex items-center justify-center gap-2">
                                                     <button
                                                         onClick={() => { setSelectedUser(user); setUserForm({ name: user.name || "", email: user.email, role: user.role?.name || "Staff Sales" }); setIsUserModalOpen(true); }}
-                                                        className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                                                        className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors disabled:opacity-30"
                                                         title="Edit"
+                                                        disabled={(user.role?.level || 0) >= currentUser.level}
                                                     >
                                                         <Edit2 size={16} />
                                                     </button>
                                                     <button
-                                                        disabled={isPending}
+                                                        disabled={isPending || (user.role?.level || 0) >= currentUser.level || user.id === currentUser.id}
                                                         onClick={() => handleToggleStatus(user)}
                                                         className="px-3 py-1 text-xs font-medium border border-gray-200 rounded-lg hover:bg-gray-50 whitespace-nowrap disabled:opacity-50"
                                                     >
@@ -316,8 +344,9 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
                                                     </button>
                                                     <button
                                                         onClick={() => { setSelectedUser(user); setIsDeleteUserModalOpen(true); }}
-                                                        className="p-1.5 text-red-500 hover:bg-red-50 rounded transition-colors"
+                                                        className="p-1.5 text-red-500 hover:bg-red-50 rounded transition-colors disabled:opacity-30"
                                                         title="Hapus"
+                                                        disabled={(user.role?.level || 0) >= currentUser.level || user.id === currentUser.id}
                                                     >
                                                         <X size={18} />
                                                     </button>
@@ -337,7 +366,6 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
                 */}
                 {activeTab === "perizinan" && (
                     <div className="p-6 space-y-8">
-                        {/* Perizinan UI from original page.tsx */}
                         <div className="flex items-center justify-between">
                             <div>
                                 <h2 className="text-sm font-semibold text-blue-600 uppercase tracking-widest mb-1">Perizinan</h2>
@@ -361,37 +389,40 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
 
                         <div className="space-y-10">
                             {permissions.map((rolePerm, roleIdx) => (
-                                <div key={rolePerm.role} className="space-y-4">
+                                <div key={rolePerm.roleId} className="space-y-4">
                                     <div className="flex flex-col">
-                                        <h3 className="text-base font-bold text-gray-900">{rolePerm.role}</h3>
-                                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">Kelola akses modul untuk {rolePerm.role}</p>
+                                        <h3 className="text-base font-bold text-gray-900">{rolePerm.roleName}</h3>
+                                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">Kelola akses modul untuk {rolePerm.roleName}</p>
                                     </div>
                                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                                        {rolePerm.modules.map(module => (
-                                            <div
-                                                key={module.name}
-                                                onClick={() => handleTogglePermission(roleIdx, module.name)}
-                                                className={cn(
-                                                    "flex items-center gap-3 p-4 rounded-xl border transition-all cursor-pointer",
-                                                    module.checked
-                                                        ? "bg-green-50/50 border-green-200"
-                                                        : "bg-gray-50/50 border-gray-100"
-                                                )}
-                                            >
-                                                <div className={cn(
-                                                    "w-5 h-5 rounded flex items-center justify-center transition-colors shadow-sm",
-                                                    module.checked ? "bg-green-600 text-white" : "bg-white border-2 border-gray-200"
-                                                )}>
-                                                    {module.checked && <CheckCircle size={14} />}
+                                        {allPermissions.map(permission => {
+                                            const isChecked = rolePerm.permissionIds.includes(permission.id);
+                                            return (
+                                                <div
+                                                    key={permission.id}
+                                                    onClick={() => handleTogglePermission(roleIdx, permission.id)}
+                                                    className={cn(
+                                                        "flex items-center gap-3 p-4 rounded-xl border transition-all cursor-pointer",
+                                                        isChecked
+                                                            ? "bg-green-50/50 border-green-200"
+                                                            : "bg-gray-50/50 border-gray-100"
+                                                    )}
+                                                >
+                                                    <div className={cn(
+                                                        "w-5 h-5 rounded flex items-center justify-center transition-colors shadow-sm",
+                                                        isChecked ? "bg-green-600 text-white" : "bg-white border-2 border-gray-200"
+                                                    )}>
+                                                        {isChecked && <CheckCircle size={14} />}
+                                                    </div>
+                                                    <span className={cn(
+                                                        "text-sm font-medium",
+                                                        isChecked ? "text-gray-900" : "text-gray-400"
+                                                    )}>
+                                                        {permission.name}
+                                                    </span>
                                                 </div>
-                                                <span className={cn(
-                                                    "text-sm font-medium",
-                                                    module.checked ? "text-gray-900" : "text-gray-400"
-                                                )}>
-                                                    {module.name}
-                                                </span>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             ))}
@@ -467,36 +498,49 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
                                     <tr>
                                         <th className="px-6 py-4 font-bold uppercase tracking-widest">Timestamp</th>
                                         <th className="px-6 py-4 font-bold uppercase tracking-widest">User</th>
-                                        <th className="px-6 py-4 font-bold uppercase tracking-widest text-center">Role</th>
-                                        <th className="px-6 py-4 font-bold uppercase tracking-widest text-center">Modul</th>
-                                        <th className="px-6 py-4 font-bold uppercase tracking-widest text-center">Aksi</th>
-                                        <th className="px-6 py-4 font-bold uppercase tracking-widest">Objek</th>
+                                        <th className="px-6 py-4 font-bold uppercase tracking-widest">Modul</th>
+                                        <th className="px-6 py-4 font-bold uppercase tracking-widest">Aksi</th>
+                                        <th className="px-6 py-4 font-bold uppercase tracking-widest">Deskripsi</th>
                                         <th className="px-6 py-4 font-bold uppercase tracking-widest">IP</th>
                                         <th className="px-6 py-4 font-bold uppercase tracking-widest text-center">Hasil</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-50">
                                     {paginatedLogs.map((log) => (
-                                        <tr key={log.id} className="hover:bg-blue-50/30 transition-colors">
-                                            <td className="px-6 py-4 font-mono text-gray-400">{log.timestamp}</td>
-                                            <td className="px-6 py-4 font-bold text-gray-800">{log.user}</td>
-                                            <td className="px-6 py-4 text-center text-gray-500">{log.role}</td>
-                                            <td className="px-6 py-4 text-center">
-                                                <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md font-medium">{log.module}</span>
+                                        <tr key={log.id} className="hover:bg-gray-50 border-b border-gray-100 last:border-0">
+                                            <td className="px-6 py-4 text-xs font-mono text-gray-500">
+                                                {new Date(log.createdAt).toLocaleString('id-ID')}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="flex flex-col">
+                                                    <span className="text-sm font-medium text-gray-900">{log.user || "System"}</span>
+                                                    <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">USER</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className="px-2 py-1 rounded bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-wider">
+                                                    {log.module || "General"}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className="text-sm text-gray-600 font-medium">
+                                                    {log.action}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 text-sm text-gray-500 italic max-w-xs truncate">
+                                                {log.description || "-"}
+                                            </td>
+                                            <td className="px-6 py-4 text-xs text-gray-500 font-mono">
+                                                {log.ip_address || "0.0.0.0"}
                                             </td>
                                             <td className="px-6 py-4 text-center">
                                                 <span className={cn(
-                                                    "px-2 py-0.5 rounded-md font-bold",
-                                                    log.action === 'Create' ? "bg-green-50 text-green-600" :
-                                                        log.action === 'Edit' || log.action === 'Update' ? "bg-yellow-50 text-yellow-600" :
-                                                            "bg-blue-50 text-blue-600"
-                                                )}>{log.action}</span>
-                                            </td>
-                                            <td className="px-6 py-4 text-gray-600 font-medium">{log.object}</td>
-                                            <td className="px-6 py-4 text-gray-400 font-mono">{log.ip}</td>
-                                            <td className="px-6 py-4 text-center">
-                                                <span className="px-2.5 py-1 bg-green-50 text-green-600 rounded-full font-bold uppercase tracking-wider text-[9px]">
-                                                    {log.result}
+                                                    "px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                                                    log.result === "Sukses" || log.result === "SUCCESS"
+                                                        ? "bg-green-100 text-green-700"
+                                                        : "bg-red-100 text-red-700"
+                                                )}>
+                                                    {log.result === "SUCCESS" ? "Sukses" : (log.result === "FAILED" ? "Gagal" : log.result)}
                                                 </span>
                                             </td>
                                         </tr>
@@ -608,7 +652,7 @@ export default function SettingsClient({ initialUsers, roles, initialLogs }: Set
                     <p className="text-sm text-gray-500 leading-relaxed text-center">Apakah Anda yakin ingin menyimpan perubahan perizinan?<br />Perubahan akan berlaku segera.</p>
                     <div className="flex gap-3 pt-2">
                         <button onClick={() => setIsSavePerizinanModalOpen(false)} className="flex-1 px-4 py-3 border border-gray-200 text-gray-600 rounded-xl text-sm font-bold hover:bg-gray-50">Batal</button>
-                        <button onClick={handleSavePermissions} className="flex-1 px-4 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 shadow-sm">Simpan</button>
+                        <button onClick={handleSavePerizinan} className="flex-1 px-4 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 shadow-sm">Simpan</button>
                     </div>
                 </div>
             </Modal>

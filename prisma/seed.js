@@ -11,46 +11,61 @@ async function main() {
    * PERMISSION GROUPS
    * ======================
    */
-  const permissionGroups = [
-    { name: "Admin Group" },
-    { name: "Sales Group" },
-  ];
-
-  for (const group of permissionGroups) {
-    await prisma.permissionGroup.upsert({
-      where: { name: group.name },
-      update: {},
-      create: group,
-    });
-  }
-
-  const adminGroup = await prisma.permissionGroup.findUnique({
-    where: { name: "Admin Group" },
-  });
-
-  const salesGroup = await prisma.permissionGroup.findUnique({
-    where: { name: "Sales Group" },
-  });
-
   /**
    * ======================
    * PERMISSIONS
    * ======================
    */
-  const permissions = [
-    { name: "View Dashboard", page: "dashboard", action: "read" },
-    { name: "Manage Users", page: "users", action: "manage" },
-    { name: "Create Kampanye", page: "kampanye", action: "create" },
-    { name: "View Prospek", page: "prospek", action: "read" },
+  const moduleList = [
+    "Dashboard", "Kampanye", "Laporan Sales", "Referral",
+    "Form Pengajuan", "Pengaturan", "Manajemen User", "Activity Log"
   ];
 
-  for (const permission of permissions) {
+  for (const moduleName of moduleList) {
     await prisma.permission.upsert({
-      where: { name: permission.name },
+      where: { name: moduleName },
       update: {},
-      create: permission,
+      create: {
+        name: moduleName,
+        page: moduleName.toLowerCase().replace(/\s+/g, '-'),
+        action: "access"
+      },
     });
   }
+
+  const allPermissions = await prisma.permission.findMany();
+
+  /**
+   * ======================
+   * PERMISSION GROUPS
+   * ======================
+   */
+  const allPermIds = allPermissions.map(p => ({ id: p.id }));
+  const salesPermIds = allPermissions
+    .filter(p => ["Dashboard", "Laporan Sales", "Form Pengajuan"].includes(p.name))
+    .map(p => ({ id: p.id }));
+
+  await prisma.permissionGroup.upsert({
+    where: { name: "Admin Group" },
+    update: { permissions: { set: allPermIds } },
+    create: { name: "Admin Group", permissions: { connect: allPermIds } },
+  });
+
+  await prisma.permissionGroup.upsert({
+    where: { name: "Supervisor Group" },
+    update: { permissions: { set: allPermIds } },
+    create: { name: "Supervisor Group", permissions: { connect: allPermIds } },
+  });
+
+  await prisma.permissionGroup.upsert({
+    where: { name: "Sales Group" },
+    update: { permissions: { set: salesPermIds } },
+    create: { name: "Sales Group", permissions: { connect: salesPermIds } },
+  });
+
+  const adminGroup = await prisma.permissionGroup.findUnique({ where: { name: "Admin Group" } });
+  const supervisorGroup = await prisma.permissionGroup.findUnique({ where: { name: "Supervisor Group" } });
+  const salesGroup = await prisma.permissionGroup.findUnique({ where: { name: "Sales Group" } });
 
   /**
    * ======================
@@ -66,7 +81,7 @@ async function main() {
     {
       name: "Supervisor",
       level: 50,
-      permission_group_id: salesGroup?.id,
+      permission_group_id: supervisorGroup?.id,
     },
     {
       name: "Staff Sales",
@@ -78,7 +93,10 @@ async function main() {
   for (const role of roles) {
     await prisma.role.upsert({
       where: { name: role.name },
-      update: {},
+      update: {
+        level: role.level,
+        permission_group_id: role.permission_group_id
+      },
       create: role,
     });
   }
@@ -89,9 +107,11 @@ async function main() {
    * ======================
    */
   const adminPassword = await bcrypt.hash("admin123", 10);
+  const supervisorPassword = await bcrypt.hash("supervisor123", 10);
   const staffPassword = await bcrypt.hash("staff123", 10);
 
   const adminRole = await prisma.role.findFirst({ where: { name: 'Admin' } });
+  const supervisorRole = await prisma.role.findFirst({ where: { name: 'Supervisor' } });
   const staffRole = await prisma.role.findFirst({ where: { name: 'Staff Sales' } });
 
   await prisma.user.upsert({
@@ -100,12 +120,30 @@ async function main() {
       role_id: adminRole?.id,
     },
     create: {
-      name: "Budi Santoso",
+      name: "Administrator",
       email: "admin@asitatech.com",
       password: adminPassword,
       phone_number: "081234567890",
       address: "Jakarta Pusat",
       role_id: adminRole?.id,
+      status: true,
+      has2FA: false,
+      createdAt: new Date("2023-01-15"), // Match user request "Bergabung Sejak 15 Jan 2023"
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { email: "supervisor@asitatech.com" },
+    update: {
+      role_id: supervisorRole?.id,
+    },
+    create: {
+      name: "Budi Santoso",
+      email: "supervisor@asitatech.com",
+      password: supervisorPassword,
+      phone_number: "081234567890",
+      address: "Jakarta Pusat",
+      role_id: supervisorRole?.id,
       status: true,
       has2FA: false,
       createdAt: new Date("2023-01-15"), // Match user request "Bergabung Sejak 15 Jan 2023"
@@ -147,16 +185,43 @@ async function main() {
    * KAMPANYE
    * ======================
    */
-  await prisma.kampanye.create({
-    data: {
-      name: "Campaign Q1",
-      channel: "Instagram",
-      type: "Marketing",
-      schedule: new Date(),
-      status: "active",
-      notes: "Initial campaign",
-    },
+  await prisma.kampanye.createMany({
+    data: [
+      {
+        name: "Campaign Q1",
+        channel: "Instagram",
+        type: "Video",
+        schedule: new Date(),
+        status: "active",
+        notes: "Initial campaign",
+      },
+      {
+        name: "Promo Lebaran 2024",
+        channel: "Instagram",
+        type: "Foto",
+        schedule: new Date(),
+        status: "Terjadwal",
+        notes: "Posting di stories dan feed",
+      },
+      {
+        name: "Email Blast - Fitur Baru",
+        channel: "Email",
+        type: "Web",
+        schedule: new Date(),
+        status: "Terjadwal",
+        notes: "",
+      },
+      {
+        name: "WhatsApp Follow Up Merchant",
+        channel: "WhatsApp",
+        type: "Artikel",
+        schedule: new Date(),
+        status: "draft",
+        notes: "",
+      },
+    ],
   });
+
 
   /**
    * ======================
