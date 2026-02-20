@@ -8,6 +8,9 @@ interface SidebarProps {
     user: {
         role?: {
             name: string | null;
+            permissionGroup?: {
+                permissions: Array<{ page: string | null }>;
+            } | null;
         } | null;
     } | undefined;
 }
@@ -15,6 +18,8 @@ interface SidebarProps {
 export function Sidebar({ user }: SidebarProps) {
     const pathname = usePathname();
     const userRole = user?.role?.name || "Staff";
+    const permissions = user?.role?.permissionGroup?.permissions || [];
+    const isAdmin = userRole === "Admin";
 
     const menuItems = [
         { name: "Dashboard", icon: LayoutDashboard, href: "/" },
@@ -22,8 +27,14 @@ export function Sidebar({ user }: SidebarProps) {
         { name: "Laporan Sales", icon: FileText, href: "/laporan-sales" },
         { name: "Referral", icon: Gift, href: "/referral" },
         { name: "Form Pengajuan", icon: ClipboardCheck, href: "/form-pengajuan" },
-        ...(userRole === "Admin" ? [{ name: "Pengaturan", icon: Settings, href: "/pengaturan-sistem" }] : []),
+        ...(isAdmin ? [{ name: "Pengaturan", icon: Settings, href: "/pengaturan-sistem" }] : []),
     ];
+
+    const filteredMenuItems = menuItems.filter(item => {
+        if (isAdmin) return true;
+        const segment = item.href === "/" ? "dashboard" : item.href.split("/")[1];
+        return permissions.some(p => p.page === segment);
+    });
 
     return (
         <div className="w-64 bg-white h-screen border-r border-gray-200 flex flex-col fixed left-0 top-0">
@@ -38,7 +49,7 @@ export function Sidebar({ user }: SidebarProps) {
             </div>
 
             <nav className="flex-1 px-4 py-4 space-y-1">
-                {menuItems.map((item) => {
+                {filteredMenuItems.map((item) => {
                     const isActive = pathname === item.href;
                     return (
                         <Link

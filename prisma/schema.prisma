@@ -18,6 +18,11 @@ model User {
   role         Role?    @relation(fields: [role_id], references: [id])
   has2FA       Boolean  @default(false)
   status       Boolean  @default(false)
+  businesses   Business[]
+  kampanyes    Kampanye[]
+  prospeks     Prospek[]
+  prospekTimelines ProspekTimeline[]
+  pengajuans   Pengajuan[]
   createdAt    DateTime @default(now())
 }
 
@@ -63,20 +68,22 @@ model Activity {
 
 model Kampanye {
   id        Int      @id @default(autoincrement())
-  pic_id      Int?
+  pic_id    Int?
+  pic       User?    @relation(fields: [pic_id], references: [id])
   name      String?
-  channel      String?
-  type    String?
-  schedule    DateTime
+  channel   String?
+  type      String?
+  schedule  DateTime
   status    String?
   content_url String?
-  notes String?
+  notes     String?
   createdAt DateTime @default(now())
 }
 
 model Prospek {
   id        Int      @id @default(autoincrement())
-  pic_id      Int?
+  pic_id    Int?
+  pic       User?    @relation(fields: [pic_id], references: [id])
   timeline_id Int?
   business_id Int?
   name      String?
@@ -92,10 +99,11 @@ model Prospek {
 model ProspekTimeline{
   id        Int      @id @default(autoincrement())
   prospek_id Int?
-  pic_id Int?
-  message String?
-  schedule DateTime
-  createdAt DateTime @default(now())
+  pic_id     Int?
+  pic        User?    @relation(fields: [pic_id], references: [id])
+  message    String?
+  schedule   DateTime
+  createdAt  DateTime @default(now())
 }
 
 model Referral{
@@ -115,23 +123,38 @@ model Referral{
 model Business{
   id        Int      @id @default(autoincrement())
   name      String?
-  pic_id Int?
-  address String?
+  pic_id    Int?
+  pic       User?       @relation(fields: [pic_id], references: [id])
+  address   String?
   phone_number String?
-  email String?
-  status String?
+  email     String?
+  status    String?
+  pengajuan Pengajuan[]
+  sales     Sale[]
   createdAt DateTime @default(now())
 }
 
 model Pengajuan{
-  id        Int      @id @default(autoincrement())
-  pic_id Int?
+  id          Int       @id @default(autoincrement())
+  pic_id      Int?
+  pic         User?     @relation(fields: [pic_id], references: [id])
   business_id Int?
-  nik String?
-  name String?
+  business    Business? @relation(fields: [business_id], references: [id])
+  nik         String?
+  name        String?
   phone_number String?
-  email String?
-  address String?
-  status String?
-  createdAt DateTime @default(now())
+  email       String?
+  address     String?
+  status      String?
+  createdAt   DateTime @default(now())
+}
+
+model Sale {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  business    Business @relation(fields: [business_id], references: [id])
+  amount      Float
+  description String?
+  status      String   @default("Completed")
+  createdAt   DateTime @default(now())
 }

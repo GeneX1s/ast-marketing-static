@@ -16,21 +16,32 @@ async function main() {
    * PERMISSIONS
    * ======================
    */
-  const moduleList = [
+  const modules = [
     "Dashboard", "Kampanye", "Laporan Sales", "Referral",
     "Form Pengajuan", "Pengaturan", "Manajemen User", "Activity Log"
   ];
 
-  for (const moduleName of moduleList) {
-    await prisma.permission.upsert({
-      where: { name: moduleName },
-      update: {},
-      create: {
-        name: moduleName,
-        page: moduleName.toLowerCase().replace(/\s+/g, '-'),
-        action: "access"
-      },
-    });
+  const actions = ["access", "create", "update", "delete"];
+
+  for (const moduleName of modules) {
+    let pageSlug = moduleName.toLowerCase().replace(/\s+/g, '-');
+    if (moduleName === "Pengaturan") pageSlug = "pengaturan-sistem";
+
+    for (const action of actions) {
+      const permissionName = `${moduleName} ${action.charAt(0).toUpperCase() + action.slice(1)}`;
+      await prisma.permission.upsert({
+        where: { name: permissionName },
+        update: {
+          page: pageSlug,
+          action: action
+        },
+        create: {
+          name: permissionName,
+          page: pageSlug,
+          action: action
+        },
+      });
+    }
   }
 
   const allPermissions = await prisma.permission.findMany();
@@ -42,7 +53,7 @@ async function main() {
    */
   const allPermIds = allPermissions.map(p => ({ id: p.id }));
   const salesPermIds = allPermissions
-    .filter(p => ["Dashboard", "Laporan Sales", "Form Pengajuan"].includes(p.name))
+    .filter(p => ["dashboard", "laporan-sales", "form-pengajuan"].includes(p.page))
     .map(p => ({ id: p.id }));
 
   await prisma.permissionGroup.upsert({
@@ -170,14 +181,32 @@ async function main() {
    * BUSINESS
    * ======================
    */
-  const business = await prisma.business.create({
-    data: {
+  const staffUser = await prisma.user.findUnique({ where: { email: "staff@asitatech.com" } });
+
+  const business = await prisma.business.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
       name: "Asita Tech",
       address: "Jakarta",
       phone_number: "08123456789",
       email: "contact@asitatech.com",
       status: "active",
+      pic_id: staffUser?.id,
     },
+  });
+
+  /**
+   * ======================
+   * SALES (Laporan Sales)
+   * ======================
+   */
+  await prisma.sale.createMany({
+    data: [
+      { business_id: business.id, amount: 5000000, description: "Software License", createdAt: new Date("2024-01-10") },
+      { business_id: business.id, amount: 2500000, description: "Monthly Maintenance", createdAt: new Date("2024-02-15") },
+      { business_id: business.id, amount: 12000000, description: "Custom Feature Development", createdAt: new Date("2024-02-28") },
+    ]
   });
 
   /**
@@ -194,6 +223,7 @@ async function main() {
         schedule: new Date(),
         status: "active",
         notes: "Initial campaign",
+        pic_id: staffUser?.id,
       },
       {
         name: "Promo Lebaran 2024",
@@ -202,6 +232,7 @@ async function main() {
         schedule: new Date(),
         status: "Terjadwal",
         notes: "Posting di stories dan feed",
+        pic_id: staffUser?.id,
       },
       {
         name: "Email Blast - Fitur Baru",
@@ -210,6 +241,7 @@ async function main() {
         schedule: new Date(),
         status: "Terjadwal",
         notes: "",
+        pic_id: staffUser?.id,
       },
       {
         name: "WhatsApp Follow Up Merchant",
@@ -218,6 +250,7 @@ async function main() {
         schedule: new Date(),
         status: "draft",
         notes: "",
+        pic_id: staffUser?.id,
       },
     ],
   });
@@ -237,6 +270,7 @@ async function main() {
       status: "new",
       schedule: new Date(),
       notes: "First contact",
+      pic_id: staffUser?.id,
     },
   });
 
@@ -250,6 +284,7 @@ async function main() {
       prospek_id: prospek.id,
       message: "Called customer, interested",
       schedule: new Date(),
+      pic_id: staffUser?.id,
     },
   });
 
@@ -289,18 +324,64 @@ async function main() {
 
   /**
    * ======================
-   * PENGAJUAN
+   * PENGAJUAN (Form Pengajuan)
    * ======================
    */
   await prisma.pengajuan.create({
     data: {
-      name: "Jane Doe",
-      phone_number: "08987654321",
+      name: "PT Maju Jaya",
+      phone_number: "081234567890",
       email: "jane@example.com",
-      address: "Surabaya",
-      status: "pending",
+      address: "Jl. Sudirman No. 123, Jakarta",
+      status: "Diterima",
+      business_id: business.id,
+      pic_id: staffUser?.id,
     },
   });
+  await prisma.pengajuan.create({
+    data: {
+      name: "Toko Berkah Abadi",
+      phone_number: "081234567891",
+      email: "berkah@example.com",
+      address: "Jl. Gatot Subroto No. 45, Bandung",
+      status: "Perlu Verifikasi",
+      business_id: business.id,
+      pic_id: staffUser?.id,
+    },
+  });
+  await prisma.pengajuan.create({
+    data: {
+      name: "UD Sejahtera",
+      phone_number: "081234567892",
+      email: "sejahtera@example.com",
+      address: "Jl. Ahmad Yani No. 78, Surabaya",
+      status: "Disetujui",
+      business_id: business.id,
+      pic_id: staffUser?.id,
+    },
+  });
+  await prisma.pengajuan.create({
+    data: {
+      name: "PT Maju Jaya",
+      phone_number: "081234567890",
+      email: "jane@example.com",
+      address: "Jl. Sudirman No. 123, Jakarta",
+      status: "diterima",
+      business_id: business.id,
+      pic_id: staffUser?.id,
+    },
+  });
+  // await prisma.pengajuan.create({
+  //   data: {
+  //     name: "Jane Doe",
+  //     phone_number: "08987654321",
+  //     email: "jane@example.com",
+  //     address: "Surabaya",
+  //     status: "pending",
+  //     business_id: business.id,
+  //     pic_id: staffUser?.id,
+  //   },
+  // });
 
   // await prisma.user.createMany({
   //   data: [
